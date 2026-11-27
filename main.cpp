@@ -29,7 +29,7 @@ int main(int argc, char* argv[]) {
             // Get information about the current system call
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
             int page_num = regs.rip/page;
-            printf("Page Size: %d ",page_num);
+            printf("Page Number: %d ",page_num);
             printf( "Mem Address: %llX\n", regs.rip );
             }
         }
