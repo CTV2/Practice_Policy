@@ -5,17 +5,51 @@
 #include <sys/errno.h>
 #include <linux/ptrace.h>
 #include <sys/user.h>
+#include <string.h>
+#include <vector>
+using namespace std;
 
 int main(int argc, char* argv[]) {
-    int page = (size_t)sysconf(_SC_PAGESIZE);
+    int max_pages = 10;
+    int page = sysconf(_SC_PAGESIZE);
+    string policy = "";
+    vector <string> args;
+    vector <char*> cargs;
+    cargs.push_back(argv[0]);
+    for (int i = 0; i < argc; i++) {
+        if (strcmp(argv[i],"-p") == 0) {
+            if (argv[i+1] != NULL) {
+                policy = argv[i+1];
+                i++;
+                cout << policy << endl; //debug
+                continue;
+            }
+        }
+        if (strcmp(argv[i],"-n") == 0) {
+            if (argv[i+1] != NULL) {
+                max_pages = stoi(argv[i+1]);
+                i++;
+                cout << max_pages << endl;
+                continue;
+            }
+        }
+        else {
+                args.push_back(argv[i]);
+        }
+        //printf("argv[%d] = %s\n", i, argv[i]);
+    }
+    if (sizeof(args) > 0) {
+        for (auto &i : args) {
+            cargs.push_back(i.data());
+        }
+        cout << cargs.data() << endl;
+    }
+    cargs.push_back(NULL);
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
         // Tell parent to trace this process
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
-        //char *args[] = {"./short-loop", NULL};
-        for (int i = 0; i < argc; i++)
-            printf("argv[%d] = %s\n", i, argv[i]);
-        execvp(argv[1], &argv[1]);
+        execvp(argv[0], cargs.data());
         perror("execvp");
         exit(0);
         //raise(SIGSTOP);
