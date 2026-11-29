@@ -22,7 +22,7 @@ int main(int argc, char* argv[]) {
             if (argv[i+1] != NULL) {
                 policy = argv[i+1];
                 i++;
-                cout << policy << endl; //debug
+                //cout << policy << endl; //debug
                 continue;
             }
         }
@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
             if (argv[i+1] != NULL) {
                 max_pages = stoi(argv[i+1]);
                 i++;
-                cout << max_pages << endl;
+                //cout << max_pages << endl;
                 continue;
             }
         }
