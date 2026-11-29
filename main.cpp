@@ -9,11 +9,31 @@
 #include <vector>
 using namespace std;
 
+int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
+    for (int i  = 0; i < mem_sim.size(); i++) {
+        if (mem_sim[i] == page) {
+            return 0;
+        }
+    }
+    if (mem_sim.size() >= max_pages) {
+        if (mem_sim.size() > 0) {
+            mem_sim.erase(mem_sim.begin());
+        }
+    }
+    mem_sim.push_back(page);
+    return 1;
+};
+
+
+
+
+
 int main(int argc, char* argv[]) {
     int max_pages = 10;
     int page = sysconf(_SC_PAGESIZE);
     bool quiet = false;
     bool verbose = false;
+    int faults = 0;
     string policy = "";
     vector <string> args;
     vector <char*> cargs;
@@ -65,19 +85,23 @@ int main(int argc, char* argv[]) {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
+        vector <int> mem_sim;
         while(true) {
             struct user_regs_struct regs;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
             int page_num = regs.rip/page; //calculate page num
             printf("Page Number: %d ",page_num);
             printf( "Mem Address: %llX\n", regs.rip );
-
+            faults += fifo(mem_sim,verbose,max_pages,page_num);
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
             pid_t who = wait(nullptr);
             if (who == -1 || errno) break;
             }
         }
-        std::cout << "From Parent" << std::endl;
+        //faults = fifo([1,2,3,4,1,2,5,1,2,3,4,5]);
+        std::cout << "Number Of Faults: " << faults << std::endl;
 
     return 0;
 }
+
+
