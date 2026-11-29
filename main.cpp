@@ -7,7 +7,24 @@
 #include <sys/user.h>
 #include <string.h>
 #include <vector>
+#include <unordered_map>
 using namespace std;
+
+int min(unordered_map<int,int> mem_sim) {
+    // find min
+    int min_val = -1;
+    for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
+        if (min_val == -1) {
+            min_val = it->second;
+            continue;
+        }
+        if (it->second < min_val) {
+            min_val = it->second;
+        }
+    }
+    return min_val;
+}
+
 
 int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
     for (int i  = 0; i < mem_sim.size(); i++) {
@@ -21,6 +38,24 @@ int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
         }
     }
     mem_sim.push_back(page);
+    return 1;
+};
+
+int lru (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
+    for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
+        if (it->first == page ) {
+            it->second += 1;
+        }
+    }
+
+    if (mem_sim.size() >= max_pages) {
+        if (mem_sim.size() > 0) {
+            int index = min(mem_sim);
+            mem_sim.erase(index);
+            mem_sim[page] = 0;
+        }
+    }
+    mem_sim.insert({page, 0});
     return 1;
 };
 
@@ -85,14 +120,16 @@ int main(int argc, char* argv[]) {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
-        vector <int> mem_sim;
+        // if page policy...
+        //vector <int> mem_sim;
+        unordered_map<int, int> mem_sim;
         while(true) {
             struct user_regs_struct regs;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
             int page_num = regs.rip/page; //calculate page num
             printf("Page Number: %d ",page_num);
             printf( "Mem Address: %llX\n", regs.rip );
-            faults += fifo(mem_sim,verbose,max_pages,page_num);
+            //faults += fifo(mem_sim,verbose,max_pages,page_num);
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
             pid_t who = wait(nullptr);
             if (who == -1 || errno) break;
