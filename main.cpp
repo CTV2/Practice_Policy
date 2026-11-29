@@ -12,10 +12,11 @@ using namespace std;
 int main(int argc, char* argv[]) {
     int max_pages = 10;
     int page = sysconf(_SC_PAGESIZE);
+    bool quiet = false;
+    bool verbose = false;
     string policy = "";
     vector <string> args;
     vector <char*> cargs;
-    cargs.push_back(argv[0]);
     for (int i = 0; i < argc; i++) {
         if (strcmp(argv[i],"-p") == 0) {
             if (argv[i+1] != NULL) {
@@ -33,8 +34,18 @@ int main(int argc, char* argv[]) {
                 continue;
             }
         }
+        if (strcmp(argv[i],"-q") == 0) {
+                quiet = true;
+                continue;
+            }
+        if (strcmp(argv[i],"-v") == 0) {
+            verbose = true;
+            continue;
+            }
         else {
+            if (i > 0) {
                 args.push_back(argv[i]);
+            }
         }
         //printf("argv[%d] = %s\n", i, argv[i]);
     }
@@ -42,17 +53,14 @@ int main(int argc, char* argv[]) {
         for (auto &i : args) {
             cargs.push_back(i.data());
         }
-        cout << cargs.data() << endl;
     }
     cargs.push_back(NULL);
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
-        // Tell parent to trace this process
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
-        execvp(argv[0], cargs.data());
+        execvp(cargs[0], cargs.data());
         perror("execvp");
         exit(0);
-        //raise(SIGSTOP);
     } else {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
