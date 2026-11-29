@@ -12,25 +12,27 @@ int main(int argc, char* argv[]) {
     if (ch_pid == 0) {
         // Tell parent to trace this process
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
-        raise(SIGSTOP); // stop myself so the parent can start tracing
-        char *args[] = {"./short-loop", NULL};
-        execvp(args[0], args);
+        //char *args[] = {"./short-loop", NULL};
+        for (int i = 0; i < argc; i++)
+            printf("argv[%d] = %s\n", i, argv[i]);
+        execvp(argv[1], &argv[1]);
+        perror("execvp");
+        exit(0);
+        //raise(SIGSTOP);
     } else {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
         perror("After first wait in parent");
         while(true) {
-            ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
-            pid_t who = wait(nullptr);
             struct user_regs_struct regs;
-            if (errno)
-                perror("After parent wait in loop");
-            if (who == -1 || errno) break;
-            // Get information about the current system call
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
-            int page_num = regs.rip/page;
+            int page_num = regs.rip/page; //calculate page num
             printf("Page Number: %d ",page_num);
             printf( "Mem Address: %llX\n", regs.rip );
+
+            ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
+            pid_t who = wait(nullptr);
+            if (who == -1 || errno) break;
             }
         }
         std::cout << "From Parent" << std::endl;
