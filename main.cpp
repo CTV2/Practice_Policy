@@ -10,19 +10,22 @@
 #include <unordered_map>
 using namespace std;
 
-int min(unordered_map<int,int> mem_sim) {
+int find_vic(unordered_map<int,int>& mem_sim) {
     // find min
     int min_val = -1;
+    int min_page = -1;
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (min_val == -1) {
             min_val = it->second;
+            min_page = it-> first;
             continue;
         }
         if (it->second < min_val) {
             min_val = it->second;
+            min_page = it-> first;
         }
     }
-    return min_val;
+    return min_page;
 }
 
 
@@ -41,25 +44,49 @@ int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
     return 1;
 };
 
-int lru (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
+int lru (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page,vector <int>& index){
+    for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
+        if (it->first == page ) {
+            for (int i  = 0; i < index.size(); i++) {
+                if (index[i] == page) {
+                    index.erase(index.begin() + i);
+                    mem_sim.insert({page, 0});
+                    index.push_back(page);
+                    return 0;
+                }
+            }
+        }
+    }
+    if (mem_sim.size() >= max_pages) {
+        if (mem_sim.size() > 0) {
+            mem_sim.erase(index[0]);
+            if (index.size() > 0) {
+                index.erase(index.begin());
+            }
+        }
+    }
+    mem_sim.insert({page, 0});
+    index.push_back(page);
+    return 1;
+};
+
+int lfu (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (it->first == page ) {
             it->second += 1;
+            return 0;
         }
     }
 
     if (mem_sim.size() >= max_pages) {
         if (mem_sim.size() > 0) {
-            int index = min(mem_sim);
+            int index = find_vic(mem_sim);
             mem_sim.erase(index);
-            mem_sim[page] = 0;
         }
     }
     mem_sim.insert({page, 0});
     return 1;
 };
-
-
 
 
 
@@ -110,6 +137,12 @@ int main(int argc, char* argv[]) {
         }
     }
     cargs.push_back(NULL);
+    int seq[] = {1,2,3,4,1,2,5,1,2,3,4,5};
+    unordered_map<int,int> test;
+    vector <int> test_index;
+    int f = 0;
+    for (int p : seq) f += lru(test, false, 3, p,test_index);
+    cout << f << endl;   // expect 10; change 3 to 4 and expect 8
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
@@ -123,6 +156,7 @@ int main(int argc, char* argv[]) {
         // if page policy...
         //vector <int> mem_sim;
         unordered_map<int, int> mem_sim;
+        vector <int> index;
         while(true) {
             struct user_regs_struct regs;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
