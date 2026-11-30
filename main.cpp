@@ -89,7 +89,7 @@ int lfu (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
 };
 
 
-
+//user cmd is always after sim flags
 int main(int argc, char* argv[]) {
     int max_pages = 10;
     int page = sysconf(_SC_PAGESIZE);
@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
     }
     if (sizeof(args) > 0) {
         for (auto &i : args) {
-            cargs.push_back(i.data());
+            cargs.push_back(&i[0]);
         }
     }
     cargs.push_back(NULL);
