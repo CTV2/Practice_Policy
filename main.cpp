@@ -84,7 +84,7 @@ int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool vers
             mem_sim.erase(victim);
             for (int i  = 0; i < index.size(); i++) {
                 if (index[i] == victim) {
-                    index.erase(index.begin()+1);
+                    index.erase(index.begin()+i);
                 }
             }
         }
