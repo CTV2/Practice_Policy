@@ -10,19 +10,18 @@
 #include <unordered_map>
 using namespace std;
 
-unsigned long long find_vic(unordered_map<unsigned long long,unsigned long long>& mem_sim) {
+unsigned long long find_vic(unordered_map<unsigned long long,unsigned long long>& mem_sim,vector <unsigned long long>& index) {
     // find min
     unsigned long long min_val = -1;
     unsigned long long min_page = -1;
-    for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
+    for (int i  = 0; i < index.size(); i++) {
         if (min_val == -1) {
-            min_val = it->second;
-            min_page = it-> first;
-            continue;
+            min_val = mem_sim[index[i]];
+            min_page = index[i];
         }
-        if (it->second < min_val) {
-            min_val = it->second;
-            min_page = it-> first;
+        else if (mem_sim[index[i]]< min_val) {
+            min_val = mem_sim[index[i]];
+            min_page = index[i];
         }
     }
     return min_page;
@@ -62,6 +61,7 @@ int lru (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool vers
             mem_sim.erase(index[0]);
             if (index.size() > 0) {
                 index.erase(index.begin());
+
             }
         }
     }
@@ -70,7 +70,7 @@ int lru (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool vers
     return 1;
 };
 
-int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page){
+int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page,vector <unsigned long long>& index){
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (it->first == page ) {
             it->second += 1;
@@ -80,11 +80,17 @@ int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool vers
 
     if (mem_sim.size() >= max_pages) {
         if (mem_sim.size() > 0) {
-            unsigned long long index = find_vic(mem_sim);
-            mem_sim.erase(index);
+            unsigned long long victim = find_vic(mem_sim, index);
+            mem_sim.erase(victim);
+            for (int i  = 0; i < index.size(); i++) {
+                if (index[i] == victim) {
+                    index.erase(index.begin()+1);
+                }
+            }
         }
     }
     mem_sim.insert({page, 0});
+    index.push_back(page);
     return 1;
 };
 
@@ -185,7 +191,7 @@ int main(int argc, char* argv[]) {
                     faults += lru(mem_sim,verbose,max_pages,page_num,index);
                 }
                 else if (policy == "lfu") {
-                    faults += lfu(mem_sim,verbose,max_pages,page_num);
+                    faults += lfu(mem_sim,verbose,max_pages,page_num,index);
                 }
                 else{
                     faults += fifo(mem_sim_fifo,verbose,max_pages,page_num);
