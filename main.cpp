@@ -91,12 +91,14 @@ int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool vers
 
 //user cmd is always after sim flags
 int main(int argc, char* argv[]) {
+    unsigned long long curr_page = 0;
     int max_pages = 10;
     unsigned long long page = sysconf(_SC_PAGESIZE);
     bool quiet = false;
     bool verbose = false;
     int faults = 0;
     int arg_start = argc;
+    int ref = 0;
     string policy = "";
     vector <string> args;
     vector <char*> cargs;
@@ -156,11 +158,25 @@ int main(int argc, char* argv[]) {
         unordered_map<unsigned long long, unsigned long long> mem_sim;
         vector <unsigned long long> index;
         while(true) {
+            ref += 1;
             struct user_regs_struct regs;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
-            unsigned long long page_num = regs.rip/page; //calculate page num
-            printf("Page Number: %llx ",page_num);
-            printf( "Mem Address: %llX\n", regs.rip);
+            unsigned long long page_num = regs.rip/page; //calculate page num;
+            if (verbose) {
+                if (curr_page != page_num) {
+                    curr_page = page_num;
+                    printf("[%d/%d] At: %llX Page: %llX\n",ref,faults,regs.rip,page_num);
+                }
+                else {
+                    printf("[%d/%d] At: %llX\n",ref,faults,regs.rip);
+                }
+            }else if (!quiet) {
+                if (curr_page != page_num) {
+                    curr_page = page_num;
+                    printf("[%d/%d] At: %llX Page: %llX\n",ref,faults,regs.rip,page_num);
+                }
+            }
+            //printf( "Mem Address: %llX\n", regs.rip);
             // Pick Page Policy
                 if (policy== "fifo") {
                     faults += fifo(mem_sim_fifo,verbose,max_pages,page_num);
@@ -181,9 +197,8 @@ int main(int argc, char* argv[]) {
             if (who == -1 || errno) break;
             }
         }
-        std::cout << "Number Of Faults: " << faults << std::endl;
-
-    return 0;
+    printf("Page Allocation: %d, RefCount: %d, Page Faults: %d, %.4f%%\n",
+       max_pages, ref-1, faults, (double)faults / (ref-1) * 100);
 }
 
 
