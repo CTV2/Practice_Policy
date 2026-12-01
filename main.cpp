@@ -10,10 +10,10 @@
 #include <unordered_map>
 using namespace std;
 
-int find_vic(unordered_map<int,int>& mem_sim) {
+unsigned long long find_vic(unordered_map<unsigned long long,unsigned long long>& mem_sim) {
     // find min
-    int min_val = -1;
-    int min_page = -1;
+    unsigned long long min_val = -1;
+    unsigned long long min_page = -1;
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (min_val == -1) {
             min_val = it->second;
@@ -29,7 +29,7 @@ int find_vic(unordered_map<int,int>& mem_sim) {
 }
 
 
-int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
+int fifo(vector<unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page){
     for (int i  = 0; i < mem_sim.size(); i++) {
         if (mem_sim[i] == page) {
             return 0;
@@ -44,7 +44,7 @@ int fifo(vector<int>& mem_sim,bool versbose,int max_pages,int page){
     return 1;
 };
 
-int lru (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page,vector <int>& index){
+int lru (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page,vector <unsigned long long>& index){
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (it->first == page ) {
             for (int i  = 0; i < index.size(); i++) {
@@ -70,7 +70,7 @@ int lru (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page,ve
     return 1;
 };
 
-int lfu (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
+int lfu (unordered_map<unsigned long long,unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page){
     for(auto it = mem_sim.begin(); it != mem_sim.end(); it++) {
         if (it->first == page ) {
             it->second += 1;
@@ -80,7 +80,7 @@ int lfu (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
 
     if (mem_sim.size() >= max_pages) {
         if (mem_sim.size() > 0) {
-            int index = find_vic(mem_sim);
+            unsigned long long index = find_vic(mem_sim);
             mem_sim.erase(index);
         }
     }
@@ -92,14 +92,15 @@ int lfu (unordered_map<int,int>& mem_sim,bool versbose,int max_pages,int page){
 //user cmd is always after sim flags
 int main(int argc, char* argv[]) {
     int max_pages = 10;
-    int page = sysconf(_SC_PAGESIZE);
+    unsigned long long page = sysconf(_SC_PAGESIZE);
     bool quiet = false;
     bool verbose = false;
     int faults = 0;
+    int arg_start = argc;
     string policy = "";
     vector <string> args;
     vector <char*> cargs;
-    for (int i = 0; i < argc; i++) {
+    for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i],"-p") == 0) {
             if (argv[i+1] != NULL) {
                 policy = argv[i+1];
@@ -125,24 +126,22 @@ int main(int argc, char* argv[]) {
             continue;
             }
         else {
-            if (i > 0) {
-                args.push_back(argv[i]);
-            }
+            arg_start = i;
+            break;
         }
-        //printf("argv[%d] = %s\n", i, argv[i]);
     }
+    for (int j = arg_start; j < argc; j++) {
+        if (j > 0) {
+            args.push_back(argv[j]);
+        }
+    };
+
     if (sizeof(args) > 0) {
         for (auto &i : args) {
             cargs.push_back(&i[0]);
         }
     }
     cargs.push_back(NULL);
-    int seq[] = {1,2,3,4,1,2,5,1,2,3,4,5};
-    unordered_map<int,int> test;
-    vector <int> test_index;
-    int f = 0;
-    for (int p : seq) f += lru(test, false, 3, p,test_index);
-    cout << f << endl;   // expect 10; change 3 to 4 and expect 8
     pid_t ch_pid = fork();
     if (ch_pid == 0) {
         ptrace(static_cast<__ptrace_request>(PTRACE_TRACEME), getpid(), nullptr, nullptr);
@@ -152,24 +151,36 @@ int main(int argc, char* argv[]) {
     } else {
         // Wait for the child to stop before starting to trace its system calls
         wait(nullptr);
-        perror("After first wait in parent");
         // if page policy...
-        //vector <int> mem_sim;
-        unordered_map<int, int> mem_sim;
-        vector <int> index;
+        vector <unsigned long long> mem_sim_fifo;
+        unordered_map<unsigned long long, unsigned long long> mem_sim;
+        vector <unsigned long long> index;
         while(true) {
             struct user_regs_struct regs;
             ptrace((__ptrace_request) PTRACE_GETREGS, ch_pid, NULL, &regs);
-            int page_num = regs.rip/page; //calculate page num
-            printf("Page Number: %d ",page_num);
-            printf( "Mem Address: %llX\n", regs.rip );
-            //faults += fifo(mem_sim,verbose,max_pages,page_num);
+            unsigned long long page_num = regs.rip/page; //calculate page num
+            printf("Page Number: %llx ",page_num);
+            printf( "Mem Address: %llX\n", regs.rip);
+            // Pick Page Policy
+                if (policy== "fifo") {
+                    faults += fifo(mem_sim_fifo,verbose,max_pages,page_num);
+                }
+                else if (policy == "lru") {
+                    faults += lru(mem_sim,verbose,max_pages,page_num,index);
+                }
+                else if (policy == "lfu") {
+                    faults += lfu(mem_sim,verbose,max_pages,page_num);
+                }
+                else{
+                    faults += fifo(mem_sim_fifo,verbose,max_pages,page_num);
+                }
+
+
             ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
             pid_t who = wait(nullptr);
             if (who == -1 || errno) break;
             }
         }
-        //faults = fifo([1,2,3,4,1,2,5,1,2,3,4,5]);
         std::cout << "Number Of Faults: " << faults << std::endl;
 
     return 0;
