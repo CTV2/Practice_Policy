@@ -27,6 +27,43 @@ unsigned long long find_vic(unordered_map<unsigned long long,unsigned long long>
     return min_page;
 }
 
+int clock_pol(unordered_map<unsigned long long,unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page,vector <unsigned long long>& index) {
+    for (int i  = 0; i < index.size(); i++) { // found page
+        if (index[i] == page) {
+            mem_sim[index[i]] = 1;
+            return 0;
+        }
+    }
+
+    if (index.size() >= max_pages) { // page not found, check size left
+        bool found = false;
+        if (index.size() > 0) { // loop for zero clock
+                while (true) {
+                    if (found) {
+                        break;
+                    }
+                    for (int i  = 0; i < index.size(); i++) { // check index and comp with
+                        if (mem_sim[index[0]] == 0) { // if 0 remove
+                            mem_sim.erase(index[0]);
+                            index.erase(index.begin());
+                            found = true;
+                            break;
+                        }
+                        else {
+                            unsigned long long temp  = index[0];
+                            index.erase(index.begin());
+                            index.push_back(temp);
+                            mem_sim[temp] = 0;
+                        }
+                    }
+                }
+        }
+    }
+    index.push_back(page);
+    mem_sim.insert({page,1});
+    return 1;
+}
+
 
 int fifo(vector<unsigned long long>& mem_sim,bool versbose,int max_pages,unsigned long long page){
     for (int i  = 0; i < mem_sim.size(); i++) {
@@ -163,6 +200,7 @@ int main(int argc, char* argv[]) {
         vector <unsigned long long> mem_sim_fifo;
         unordered_map<unsigned long long, unsigned long long> mem_sim;
         vector <unsigned long long> index;
+        int status;
         while(true) {
             ref += 1;
             struct user_regs_struct regs;
@@ -193,18 +231,22 @@ int main(int argc, char* argv[]) {
                 else if (policy == "lfu") {
                     faults += lfu(mem_sim,verbose,max_pages,page_num,index);
                 }
+                else if (policy == "clock") {
+                    faults += clock_pol(mem_sim,verbose,max_pages,page_num,index);
+                }
                 else{
                     faults += fifo(mem_sim_fifo,verbose,max_pages,page_num);
                 }
 
 
-            ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
-            pid_t who = wait(nullptr);
-            if (who == -1 || errno) break;
+            ptrace(PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
+            waitpid(ch_pid, &status, 0);
+            if (WIFEXITED(status) || WIFSIGNALED(status))
+                break;
             }
         }
-    printf("Page Allocation: %d, RefCount: %d, Page Faults: %d, %.4f%%\n",
-       max_pages, ref-1, faults, (double)faults / (ref-1) * 100);
+    printf("Page Allocation: %d, RefCount: %d, Page Faults: %d (%.4f%%)\n",
+       max_pages, ref, faults, (double)faults / (ref) * 100);
 }
 
 
