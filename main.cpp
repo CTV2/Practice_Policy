@@ -239,7 +239,7 @@ int main(int argc, char* argv[]) {
                 }
 
 
-            ptrace(PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
+            ptrace((__ptrace_request) PTRACE_SINGLESTEP, ch_pid, nullptr, nullptr);
             waitpid(ch_pid, &status, 0);
             if (WIFEXITED(status) || WIFSIGNALED(status))
                 break;
@@ -248,5 +248,6 @@ int main(int argc, char* argv[]) {
     printf("Page Allocation: %d, RefCount: %d, Page Faults: %d (%.4f%%)\n",
        max_pages, ref, faults, (double)faults / (ref) * 100);
 }
+
 
 
