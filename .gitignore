@@ -1,2 +1,16 @@
-# Project exclude paths
-/CMakeFiles/
+# CMake generated files (the top-level Makefile is NOT ignored on purpose)
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+install_manifest.txt
+compile_commands.json
+
+# CLion / build folders
+cmake-build-*/
+.idea/
+
+# Build outputs and test binaries
+/vmtrace
+/a.out
+/short-loop
+*.o
