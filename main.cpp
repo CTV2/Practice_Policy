@@ -214,7 +214,7 @@ int main(int argc, char* argv[]) {
                 else {
                     printf("[%d/%d] At: %llX\n",ref,faults,regs.rip);
                 }
-            }else{
+            }else if (!quiet){
                 if (curr_page != page_num) {
                     curr_page = page_num;
                     printf("[%d/%d] At: %llX Page: %llX\n",ref,faults,regs.rip,page_num);
